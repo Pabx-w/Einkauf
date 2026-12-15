@@ -4,10 +4,9 @@
   var LIST_KEY = "einkaufsliste.v1";
   var SET_KEY = "einkaufsliste.einstellungen.v1";
   var STANDARD = {
-    name: "Einkaufsliste", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
-    favoriten: [], abgehakteNachUnten: true, leereZeilen: 5
-  };
-
+  name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
+  favoriten: [], abgehakteNachUnten: true, leereZeilen: 5
+};
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
 
@@ -37,6 +36,7 @@
     var out = {};
     if (!s || typeof s !== "object") return out;
     if (typeof s.name === "string" && s.name.trim()) out.name = s.name.trim();
+    if (typeof s.benutzer === "string") out.benutzer = s.benutzer.trim();
     if (/^#[0-9a-f]{6}$/i.test(s.farbe)) out.farbe = s.farbe.toLowerCase();
     if (["auto", "hell", "dunkel"].indexOf(s.darstellung) > -1) out.darstellung = s.darstellung;
     if (["normal", "gross", "sehr-gross"].indexOf(s.schrift) > -1) out.schrift = s.schrift;
@@ -71,9 +71,14 @@
     else root.setAttribute("data-theme", settings.darstellung === "dunkel" ? "dark" : "light");
     root.setAttribute("data-size", settings.schrift);
     document.querySelector('meta[name="theme-color"]').content = settings.farbe;
-    document.title = settings.name;
-    $("title").textContent = settings.name;
-    renderFavorites();
+   document.title = settings.name;
+$("title").textContent = settings.name;
+var greet = $("greeting");
+if (greet) {
+  greet.textContent = settings.benutzer ? "Hallo " + settings.benutzer + "!" : "";
+  greet.hidden = !settings.benutzer;
+}
+renderFavorites();
     render();
   }
 
@@ -446,8 +451,9 @@
   function check(name, value) {
     document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = r.value === value; });
   }
-  function fillSettings() {
-    $("setName").value = settings.name;
+ function fillSettings() {
+  if ($("setUser")) $("setUser").value = settings.benutzer;
+  $("setName").value = settings.name;
     check("farbe", settings.farbe);
     $("setColor").value = settings.farbe;
     check("darstellung", settings.darstellung);
@@ -469,8 +475,11 @@
     apply();
   }
 
-  $("openSettings").addEventListener("click", function () { fillSettings(); dialog.showModal(); });
-  $("setName").addEventListener("input", function (e) { change("name", e.target.value); });
+$("openSettings").addEventListener("click", function () { fillSettings(); dialog.showModal(); });
+if ($("setUser")) {
+  $("setUser").addEventListener("input", function (e) { change("benutzer", e.target.value); });
+}
+$("setName").addEventListener("input", function (e) { change("name", e.target.value); });
   $("setColor").addEventListener("input", function (e) { change("farbe", e.target.value); check("farbe", e.target.value); });
   ["farbe", "darstellung", "schrift"].forEach(function (name) {
     document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) {
