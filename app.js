@@ -4,12 +4,24 @@
   var LIST_KEY = "einkaufsliste.v1";
   var SET_KEY = "einkaufsliste.einstellungen.v1";
   var STANDARD = {
-    name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
-    favoriten: [], abgehakteNachUnten: true, wachBleiben: false, leereZeilen: 5
+    name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "dunkel", schrift: "normal",
+    favoriten: [], abgehakteNachUnten: true, wachBleiben: false, lustigeSprueche: true, leereZeilen: 5
   };
+
+  var SPRUECHE_FERTIG = [
+    "Alles erledigt – Kasse ruft!",
+    "Mission Einkaufswagen erfolgreich beendet.",
+    "Voller Zettel abgehakt – jetzt schmeckt's!"
+  ];
+  var SPRUECHE_OFFEN = [
+    "Wagen rollt – noch nichts vergessen?",
+    "Schritt für Schritt Richtung Feierabend-Snack.",
+    "Kurzer Gang-Check: alles im Blick?"
+  ];
 
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
+  var pickedId = null;
 
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -46,6 +58,7 @@
     }
     if (typeof s.abgehakteNachUnten === "boolean") out.abgehakteNachUnten = s.abgehakteNachUnten;
     if (typeof s.wachBleiben === "boolean") out.wachBleiben = s.wachBleiben;
+    if (typeof s.lustigeSprueche === "boolean") out.lustigeSprueche = s.lustigeSprueche;
     if (Number.isInteger(s.leereZeilen) && s.leereZeilen >= 0 && s.leereZeilen <= 30) out.leereZeilen = s.leereZeilen;
     return out;
   }
@@ -86,7 +99,7 @@
     render();
   }
 
-  /* ---------- Liste ---------- */
+  /* ---------- Liste & Spaß-Features ---------- */
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   function findByText(text) {
@@ -94,14 +107,12 @@
     return items.find(function (x) { return x.text.toLowerCase() === wanted; });
   }
 
-  /* Trennt bei Semikolon und "Komma + Leerzeichen", damit "1,5 l Milch" ganz bleibt */
   function splitLine(line) {
     return line.split(/;|,\s+/)
       .map(function (s) { return s.replace(/^\s*[-*•]\s+/, "").replace(/,$/, "").trim(); })
       .filter(Boolean);
   }
 
-  /* Liest auch geteilte Listen mit ☐ und ☑ wieder ein */
   function parse(raw) {
     var lines = raw.replace(/\uFE0F/g, "").split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     var boxed = /^(?:[-*•]\s*)?(☐|☑|✅|✓|✔|\[\s?\]|\[[xX]\])\s*/;
@@ -114,7 +125,7 @@
         if (text) out.push({ text: text, done: !/^(☐|\[\s?\])$/.test(m[1]) });
         return;
       }
-      if (i < firstBox) return; /* Überschrift der geteilten Liste */
+      if (i < firstBox) return;
       splitLine(line).forEach(function (t) { out.push({ text: t, done: false }); });
     });
     return out;
@@ -136,7 +147,6 @@
     if (added) { save(); render(); }
   }
 
-  /* Eingefügte Listen ergänzen die vorhandene, ohne Doppelte anzulegen */
   function importText(raw) {
     var added = 0, updated = 0;
     parse(raw).forEach(function (p) {
@@ -157,6 +167,18 @@
     else items.push({ id: newId(), text: name, done: false });
     save();
     render();
+  }
+
+  function pickRandomOpen() {
+    var open = items.filter(function (x) { return !x.done; });
+    if (!open.length) {
+      toast("Keine offenen Artikel übrig – bereit für die Kasse!");
+      return;
+    }
+    var chosen = open[Math.floor(Math.random() * open.length)];
+    pickedId = chosen.id;
+    render();
+    toast("Würfel sagt: Hol als Nächstes „" + chosen.text + "“!");
   }
 
   function sorted() {
@@ -180,7 +202,7 @@
   function render() {
     list.textContent = "";
     sorted().forEach(function (item) {
-      var li = el("li", "item");
+      var li = el("li", "item" + (item.id === pickedId && !item.done ? " picked" : ""));
       var label = el("label");
       var check = el("input");
       check.type = "checkbox";
@@ -212,9 +234,20 @@
   function updateStatus() {
     var done = items.filter(function (x) { return x.done; }).length;
     $("empty").hidden = items.length > 0;
-    $("count").textContent = !items.length ? ""
-      : done === items.length ? "Alles abgehakt"
-      : done + " von " + items.length + " abgehakt";
+    if (!items.length) {
+      $("count").textContent = "";
+    } else if (done === items.length) {
+      var extra = settings.lustigeSprueche
+        ? " – " + SPRUECHE_FERTIG[done % SPRUECHE_FERTIG.length]
+        : "";
+      $("count").textContent = "Alles abgehakt" + extra;
+    } else {
+      var openCount = items.length - done;
+      var hint = settings.lustigeSprueche && openCount <= 2
+        ? " (" + SPRUECHE_OFFEN[openCount % SPRUECHE_OFFEN.length] + ")"
+        : "";
+      $("count").textContent = done + " von " + items.length + " abgehakt" + hint;
+    }
     $("removeDone").disabled = done === 0;
     $("shareBtn").disabled = items.length === 0;
     clearBtn.disabled = items.length === 0;
@@ -312,7 +345,6 @@
     return lines;
   }
 
-  /* Die Liste als A4-Bild, für die installierte App auf iPhone und iPad */
   function drawList() {
     var W = 1240, M = 90, GAP = 60, BOX = 36, LINE = 40, TOP = 215;
     var textFont = "400 32px Barlow, sans-serif";
@@ -411,6 +443,10 @@
     input.focus();
   });
 
+  if ($("pickRandom")) {
+    $("pickRandom").addEventListener("click", pickRandomOpen);
+  }
+
   input.addEventListener("paste", function (e) {
     var text = e.clipboardData ? e.clipboardData.getData("text") : "";
     if (text.indexOf("\n") === -1) return;
@@ -423,6 +459,7 @@
     var item = items.find(function (x) { return x.id === e.target.dataset.id; });
     if (!item) return;
     item.done = e.target.checked;
+    if (item.done && item.id === pickedId) pickedId = null;
     save();
     updateStatus();
     clearTimeout(moveTimer);
@@ -433,6 +470,7 @@
     var btn = e.target.closest(".del");
     if (!btn) return;
     items = items.filter(function (x) { return x.id !== btn.dataset.id; });
+    if (pickedId === btn.dataset.id) pickedId = null;
     save();
     render();
   });
@@ -457,6 +495,7 @@
     }
     disarm();
     items = [];
+    pickedId = null;
     save();
     render();
   });
@@ -490,6 +529,7 @@
     $("setFavs").value = settings.favoriten.join("\n");
     $("setBottom").checked = settings.abgehakteNachUnten;
     if ($("setWake")) $("setWake").checked = settings.wachBleiben;
+    if ($("setFun")) $("setFun").checked = settings.lustigeSprueche;
     var blank = $("setBlank");
     var value = String(settings.leereZeilen);
     if (!Array.from(blank.options).some(function (o) { return o.value === value; })) {
@@ -523,6 +563,9 @@
   $("setBottom").addEventListener("change", function (e) { change("abgehakteNachUnten", e.target.checked); });
   if ($("setWake")) {
     $("setWake").addEventListener("change", function (e) { change("wachBleiben", e.target.checked); });
+  }
+  if ($("setFun")) {
+    $("setFun").addEventListener("change", function (e) { change("lustigeSprueche", e.target.checked); });
   }
   $("setBlank").addEventListener("change", function (e) { change("leereZeilen", Number(e.target.value)); });
   $("resetSettings").addEventListener("click", function () {
