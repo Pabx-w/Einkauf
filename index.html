@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Einkaufsliste</title>
-<meta name="theme-color" content="#1c6a4e">
+<meta name="theme-color" content="#101820">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Einkauf">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +12,6 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
-<meta name="google-site-verification" content="uJ8vLOmQ-O70JzPB1vY5MsEUo7GS8DrLzolmCyVlZ0E" />
 </head>
 <body>
 <noscript><p>Die Einkaufsliste braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
@@ -24,6 +23,7 @@
       <h1 id="title">Einkaufsliste</h1>
       <p class="date" id="date"></p>
     </div>
+    <button type="button" class="dice" id="pickRandom" aria-label="Zufälligen offenen Artikel wählen" title="Zufälligen Artikel wählen">🎲</button>
     <button type="button" class="gear" id="openSettings" aria-label="Einstellungen" title="Einstellungen">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1"/>
@@ -34,14 +34,14 @@
 
   <form class="add" id="addForm" autocomplete="off">
     <label class="sr" for="newItem">Neuer Artikel</label>
-    <input id="newItem" type="text" placeholder="z. B. 2 l Milch" enterkeyhint="done">
+    <input id="newItem" type="text" placeholder="z. B. 2 l Milch, Chips, Äpfel" enterkeyhint="done">
     <button type="submit">Hinzufügen</button>
   </form>
   <div class="favs" id="favs" aria-label="Favoriten"></div>
 
   <p class="count" id="count" aria-live="polite"></p>
   <ul class="list" id="list"></ul>
-  <p class="empty" id="empty">Noch nichts auf dem Zettel. Schreib oben den ersten Artikel hinein.</p>
+  <p class="empty" id="empty">Noch nichts auf dem Glas-Zettel. Schreib oben den ersten Artikel hinein.</p>
 
   <div class="actions">
     <button type="button" class="primary" id="printBtn">Drucken</button>
@@ -74,7 +74,7 @@
     </label>
 
     <fieldset>
-      <legend>Farbe</legend>
+      <legend>Akzentfarbe</legend>
       <div class="swatches">
         <input type="radio" name="farbe" value="#1c6a4e" style="--c:#1c6a4e" aria-label="Grün">
         <input type="radio" name="farbe" value="#1f56a8" style="--c:#1f56a8" aria-label="Blau">
@@ -91,7 +91,7 @@
       <div class="options">
         <label><input type="radio" name="darstellung" value="auto"> Wie das Gerät</label>
         <label><input type="radio" name="darstellung" value="hell"> Hell</label>
-        <label><input type="radio" name="darstellung" value="dunkel"> Dunkel</label>
+        <label><input type="radio" name="darstellung" value="dunkel"> Dunkel (Glass)</label>
       </div>
     </fieldset>
 
@@ -111,6 +111,7 @@
 
     <label class="check"><input type="checkbox" id="setBottom"> Abgehakte Artikel nach unten schieben</label>
     <label class="check"><input type="checkbox" id="setWake"> Bildschirm beim Einkaufen anlassen</label>
+    <label class="check"><input type="checkbox" id="setFun"> Lustige Supermarkt-Sprüche anzeigen</label>
 
     <label class="field">
       <span>Leere Zeilen auf dem Ausdruck</span>
