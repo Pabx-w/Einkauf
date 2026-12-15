@@ -468,3 +468,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(5px); 
   .box path { stroke: #000; transition: none !important; }
   input:checked ~ .text { color: #444; }
 }
+.stepper, .dice, .greeting, .gear, .add, .favs, .count, .del, .empty, .actions, .install, .toast, dialog {
+    display: none !important;
+  }
