@@ -159,8 +159,9 @@ input[type=text]:focus, textarea:focus, select:focus {
 select { background: #141d28; }
 :root[data-theme="light"] select { background: #f5f8f7; }
 
-.add { display: flex; gap: 8px; margin-top: 1.15rem; }
-.add input { flex: 1; }
+.add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1.15rem; }
+.add input { flex: 1 1 11rem; }
+.catalog-btn { white-space: nowrap; }
 
 button {
   font: 600 1.05rem/1.2 var(--body);
@@ -209,46 +210,6 @@ button.danger { color: var(--danger); }
 .favs { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
 .favs button { font-size: 0.94rem; padding: 7px 14px; border-radius: 999px; }
 
-.stepper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 9px 13px;
-  border-radius: 14px;
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-}
-.stepper-label {
-  font-weight: 600;
-  font-size: 0.98rem;
-  color: var(--muted);
-}
-.stepper-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.step-btn {
-  width: 2.35rem;
-  height: 2.35rem;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  font-size: 1.25rem;
-  line-height: 1;
-  border-radius: 10px;
-}
-.step-value {
-  min-width: 2.2rem;
-  text-align: center;
-  font-weight: 700;
-  font-size: 1.15rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .count {
   margin: 1.15rem 0 6px;
   min-height: 1.4em;
@@ -265,7 +226,7 @@ button.danger { color: var(--danger); }
 .item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   border-bottom: 1px solid var(--line);
   border-radius: 10px;
   transition: background 0.25s ease;
@@ -282,9 +243,9 @@ button.danger { color: var(--danger); }
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-height: 3.5rem;
-  padding: 8px 8px;
+  padding: 8px 6px 8px 8px;
   cursor: pointer;
   position: relative;
   user-select: none;
@@ -319,9 +280,53 @@ input:checked ~ .text {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
 }
+
+/* Dezent-kompaktes Mengen-Kästchen neben dem Artikel (nie unter 1) */
+.qty-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+:root[data-theme="light"] .qty-box {
+  background: rgba(20, 32, 43, 0.03);
+}
+.qty-btn {
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border-radius: 7px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.qty-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: transparent;
+  box-shadow: none;
+}
+.qty-num {
+  min-width: 1.45rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
 .del {
   flex: none;
-  width: 2.75rem;
+  width: 2.5rem;
   height: 2.75rem;
   padding: 0;
   border-color: transparent;
@@ -386,18 +391,18 @@ input:checked ~ .text {
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 dialog {
-  width: min(32rem, calc(100% - 20px));
+  width: min(34rem, calc(100% - 20px));
   max-height: calc(100% - 32px);
   padding: 0;
   border: 1px solid var(--glass-border);
   border-radius: 20px;
-  background: rgba(18, 25, 34, 0.92);
+  background: rgba(18, 25, 34, 0.94);
   backdrop-filter: blur(24px) saturate(155%);
   -webkit-backdrop-filter: blur(24px) saturate(155%);
   color: var(--ink);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 64px rgba(0, 0, 0, 0.55);
 }
-:root[data-theme="light"] dialog { background: rgba(255, 255, 255, 0.94); }
+:root[data-theme="light"] dialog { background: rgba(255, 255, 255, 0.95); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(5px); }
 
 .set { display: flex; flex-direction: column; gap: 1.05rem; padding: 1.3rem; }
@@ -424,6 +429,41 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(5px); 
 .own { display: flex; align-items: center; gap: 8px; }
 .own input { width: 3rem; height: 2.2rem; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .set-actions { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Katalog-Dialog */
+.cat-dialog { max-height: 85dvh; overflow: hidden; }
+.cat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cat-close { width: 2.4rem; height: 2.4rem; padding: 0; font-size: 1.4rem; line-height: 1; }
+.cat-nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cat-chip { font-size: 0.9rem; padding: 6px 12px; border-radius: 999px; }
+.cat-chip.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.cat-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 2px;
+}
+.cat-sub h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+.cat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cat-item-btn {
+  font-size: 0.92rem;
+  padding: 7px 12px;
+  border-radius: 10px;
+}
 
 @media (max-width: 440px) {
   body {
@@ -454,7 +494,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.52); backdrop-filter: blur(5px); 
     border: 0;
     border-radius: 0;
   }
-  .stepper, .dice, .greeting, .gear, .add, .favs, .count, .del, .empty, .actions, .install, .toast, dialog {
+  .dice, .greeting, .gear, .add, .catalog-btn, .favs, .count, .qty-box, .del, .empty, .actions, .install, .toast, dialog {
     display: none !important;
   }
   .head { border-bottom: 1.5pt solid #000; padding-bottom: 3mm; margin-bottom: 2mm; }
