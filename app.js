@@ -17,7 +17,8 @@
     "Wagen rollt – noch nichts vergessen?",
     "Schritt für Schritt Richtung Feierabend-Snack.",
     "Kurzer Gang-Check: alles im Blick?"
-  ]var SPRUECHE_LETZTER = [
+  ];
+  var SPRUECHE_LETZTER = [
     "Letzter Artikel im Wagen – die Kasse wartet schon!",
     "Boom, alles abgehakt! Zeit für den Rückweg zum Kühlschrank.",
     "Liste durchgespielt – heute wird kein Gang mehr ausgelassen!",
@@ -29,7 +30,7 @@
     var spruch = SPRUECHE_LETZTER[spruchIndex % SPRUECHE_LETZTER.length];
     spruchIndex++;
     return spruch;
-  };
+  }
 
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
@@ -246,19 +247,23 @@
   function updateStatus() {
     var done = items.filter(function (x) { return x.done; }).length;
     $("empty").hidden = items.length > 0;
+    var countEl = $("count");
     if (!items.length) {
-      $("count").textContent = "";
+      countEl.textContent = "";
+      countEl.classList.remove("done-celebrate");
     } else if (done === items.length) {
       var extra = settings.lustigeSprueche
         ? " – " + SPRUECHE_FERTIG[done % SPRUECHE_FERTIG.length]
         : "";
-      $("count").textContent = "Alles abgehakt" + extra;
+      countEl.textContent = "Alles abgehakt" + extra;
+      countEl.classList.add("done-celebrate");
     } else {
+      countEl.classList.remove("done-celebrate");
       var openCount = items.length - done;
       var hint = settings.lustigeSprueche && openCount <= 2
         ? " (" + SPRUECHE_OFFEN[openCount % SPRUECHE_OFFEN.length] + ")"
         : "";
-      $("count").textContent = done + " von " + items.length + " abgehakt" + hint;
+      countEl.textContent = done + " von " + items.length + " abgehakt" + hint;
     }
     $("removeDone").disabled = done === 0;
     $("shareBtn").disabled = items.length === 0;
@@ -466,7 +471,7 @@
     importText(text);
   });
 
-var moveTimer;
+  var moveTimer;
   list.addEventListener("change", function (e) {
     var item = items.find(function (x) { return x.id === e.target.dataset.id; });
     if (!item) return;
