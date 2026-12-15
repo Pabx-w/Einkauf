@@ -11,24 +11,27 @@ window.VORGABEN = {
   // Überschrift in der App und auf dem Ausdruck
   name: "Einkaufsliste",
 
-  // Dein Vorname für die Begrüßung ("Hallo ...")
+  // Dein Name für die Begrüßung beim Start ("Hallo ...")
   benutzer: "",
-  
+
   // Farbe: Grün #1c6a4e, Blau #1f56a8, Rot #a8322a, Orange #b85a0a, Violett #6b3fa0
-  farbe: "#2F4B68",
+  farbe: "#1c6a4e",
 
   // "auto" (wie das Gerät), "hell" oder "dunkel"
   darstellung: "auto",
 
   // "normal", "gross" oder "sehr-gross"
-  schrift: "gross",
+  schrift: "normal",
 
   // Knöpfe zum schnellen Hinzufügen
-  favoriten: ["Monster", "Milch", "Eier", "Butter", "Käse", "Wurst"],
+  favoriten: ["Brot", "Milch", "Eier", "Butter", "Kaffee"],
 
   // true = abgehakte Artikel rutschen nach unten, false = sie bleiben stehen
   abgehakteNachUnten: true,
+
+  // true = Bildschirm beim Einkaufen anlassen, false = normale Displaysperre
   wachBleiben: false,
+
   // Leere Zeilen auf dem Ausdruck zum Dazuschreiben
-  leereZeilen: 6
+  leereZeilen: 5
 };
