@@ -459,6 +459,27 @@
     input.value = "";
     input.focus();
   });
+  
+  var counterValue = 0;
+  function renderCounter() {
+    if ($("stepValue")) $("stepValue").textContent = String(counterValue);
+    if ($("stepMinus")) $("stepMinus").disabled = counterValue <= 0;
+  }
+  if ($("stepPlus")) {
+    $("stepPlus").addEventListener("click", function () {
+      counterValue++;
+      renderCounter();
+    });
+  }
+  if ($("stepMinus")) {
+    $("stepMinus").addEventListener("click", function () {
+      if (counterValue > 0) {
+        counterValue--;
+        renderCounter();
+      }
+    });
+  }
+  renderCounter();
 
   if ($("pickRandom")) {
     $("pickRandom").addEventListener("click", pickRandomOpen);
