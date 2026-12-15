@@ -18,10 +18,11 @@
 
 <main class="sheet">
   <header class="head">
-    <div class="head-text">
-      <h1 id="title">Einkaufsliste</h1>
-      <p class="date" id="date"></p>
-    </div>
+   <div class="head-text">
+  <p class="greeting" id="greeting" hidden></p>
+  <h1 id="title">Einkaufsliste</h1>
+  <p class="date" id="date"></p>
+</div>
     <button type="button" class="gear" id="openSettings" aria-label="Einstellungen" title="Einstellungen">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
         <path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1"/>
@@ -62,10 +63,15 @@
     <h2 id="setTitle">Einstellungen</h2>
 
     <label class="field">
-      <span>Name der Liste</span>
-      <input type="text" id="setName" maxlength="40">
-    </label>
+  <span>Dein Name (Begrüßung)</span>
+  <input type="text" id="setUser" maxlength="30" placeholder="z. B. Max" autocomplete="given-name">
+</label>
 
+<label class="field">
+  <span>Name der Liste</span>
+  <input type="text" id="setName" maxlength="40">
+</label>
+    
     <fieldset>
       <legend>Farbe</legend>
       <div class="swatches">
