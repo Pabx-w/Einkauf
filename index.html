@@ -38,7 +38,16 @@
     <button type="submit">Hinzufügen</button>
   </form>
   <div class="favs" id="favs" aria-label="Favoriten"></div>
-
+  
+  <div class="stepper" aria-label="Artikel-Zähler">
+    <span class="stepper-label">Zähler</span>
+    <div class="stepper-controls">
+      <button type="button" class="step-btn" id="stepMinus" aria-label="Zähler verringern">−</button>
+      <output class="step-value" id="stepValue" aria-live="polite">0</output>
+      <button type="button" class="step-btn" id="stepPlus" aria-label="Zähler erhöhen">+</button>
+    </div>
+  </div>
+  
   <p class="count" id="count" aria-live="polite"></p>
   <ul class="list" id="list"></ul>
   <p class="empty" id="empty">Noch nichts auf dem Glas-Zettel. Schreib oben den ersten Artikel hinein.</p>
