@@ -116,13 +116,21 @@ renderFavorites();
     return out;
   }
 
-  function addTyped(raw) {
-    var parts = parse(raw);
-    if (!parts.length) return;
-    parts.forEach(function (p) { items.push({ id: newId(), text: p.text, done: p.done }); });
-    save();
-    render();
-  }
+ function addTyped(raw) {
+  var parts = parse(raw);
+  if (!parts.length) return;
+  var added = 0;
+  parts.forEach(function (p) {
+    var found = findByText(p.text);
+    if (found && !found.done) {
+      if (parts.length === 1) toast("„" + p.text + "“ steht schon auf der Liste.");
+      return;
+    }
+    if (found) { found.done = false; added++; }
+    else { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
+  });
+  if (added) { save(); render(); }
+}
 
   /* Eingefügte Listen ergänzen die vorhandene, ohne Doppelte anzulegen */
   function importText(raw) {
