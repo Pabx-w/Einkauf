@@ -28,7 +28,7 @@ window.VORGABEN = {
 
   // true = abgehakte Artikel rutschen nach unten, false = sie bleiben stehen
   abgehakteNachUnten: true,
-
+  wachBleiben: false,
   // Leere Zeilen auf dem Ausdruck zum Dazuschreiben
   leereZeilen: 6
 };
