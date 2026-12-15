@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow1" cx="22%" cy="18%" r="65%">
+      <stop offset="0%" stop-color="#2dd4a0" stop-opacity="0.38" />
+      <stop offset="100%" stop-color="#2dd4a0" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bgGlow2" cx="84%" cy="82%" r="65%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b2634" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#101720" stop-opacity="0.95" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7ef2c2" />
+      <stop offset="100%" stop-color="#1c6a4e" />
+    </linearGradient>
+  </defs>
+
+  
+  <rect width="512" height="512" rx="116" fill="#090d12" />
+  <rect width="512" height="512" rx="116" fill="url(#bgGlow1)" />
+  <rect width="512" height="512" rx="116" fill="url(#bgGlow2)" />
+  <rect x="6" y="6" width="500" height="500" rx="111" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+
+  
+  <rect x="96" y="88" width="320" height="336" rx="34" fill="url(#glassCard)" stroke="rgba(255,255,255,0.22)" stroke-width="3" />
+  <line x1="128" y1="90" x2="384" y2="90" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round" />
+
+  
+  <rect x="136" y="128" width="144" height="18" rx="9" fill="url(#accentGrad)" />
+  <circle cx="356" cy="137" r="11" fill="#7ef2c2" fill-opacity="0.85" />
+
+  
+  <rect x="136" y="182" width="44" height="44" rx="11" fill="rgba(138,180,255,0.14)" stroke="#8ab4ff" stroke-width="5" />
+  <path d="M146 205 L155 215 L172 193" fill="none" stroke="#8ab4ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="202" y="195" width="164" height="16" rx="8" fill="#9eb0be" fill-opacity="0.55" />
+
+  
+  <rect x="136" y="254" width="44" height="44" rx="11" fill="rgba(255,255,255,0.04)" stroke="#eef4f8" stroke-width="5" />
+  <rect x="202" y="267" width="142" height="16" rx="8" fill="#eef4f8" fill-opacity="0.9" />
+
+  
+  <rect x="136" y="326" width="44" height="44" rx="11" fill="rgba(255,255,255,0.04)" stroke="#eef4f8" stroke-width="5" />
+  <rect x="202" y="339" width="116" height="16" rx="8" fill="#eef4f8" fill-opacity="0.72" />
+</svg>
