@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  var LIST_KEY = "einkauf.v7";
-  var SET_KEY = "einkauf.einstellungen.v7";
+  var LIST_KEY = "einkauf.v4";
+  var SET_KEY = "einkauf.einstellungen.v4";
   var STANDARD = {
     name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "dunkel", schrift: "normal",
     favoriten: [], abgehakteNachUnten: true, wachBleiben: false, lustigeSprueche: true, leereZeilen: 5
@@ -34,6 +34,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
+  var catDialog = $("catalog");
   var pickedId = null;
 
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -51,9 +52,18 @@
     try { localStorage.setItem(key, JSON.stringify(value)); }
     catch (e) { toast("Dieser Browser speichert nicht. Beim Schließen geht die Liste verloren."); }
   }
+  function normQty(q) {
+    var n = parseInt(q, 10);
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+  }
   function loadItems() {
     var data = read(LIST_KEY, []);
-    return Array.isArray(data) ? data.filter(function (x) { return x && typeof x.text === "string"; }) : [];
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter(function (x) { return x && typeof x.text === "string" && x.text.trim(); })
+      .map(function (x) {
+        return { id: x.id || newId(), text: x.text.trim(), done: !!x.done, qty: normQty(x.qty) };
+      });
   }
   function save() { write(LIST_KEY, items); }
 
@@ -135,13 +145,35 @@
       var m = line.match(boxed);
       if (m) {
         var text = line.slice(m[0].length).trim();
-        if (text) out.push({ text: text, done: !/^(☐|\[\s?\])$/.test(m[1]) });
+        if (text) out.push({ text: text, done: !/^(☐|\[\s?\])$/.test(m[1]), qty: 1 });
         return;
       }
       if (i < firstBox) return;
-      splitLine(line).forEach(function (t) { out.push({ text: t, done: false }); });
+      splitLine(line).forEach(function (t) { out.push({ text: t, done: false, qty: 1 }); });
     });
     return out;
+  }
+
+  function addSingleItem(name, incrementExisting) {
+    var cleanName = String(name || "").trim();
+    if (!cleanName) return;
+    var found = findByText(cleanName);
+    if (found) {
+      var wasDone = !!found.done;
+      found.done = false;
+      if (incrementExisting && !wasDone) found.qty = normQty(found.qty) + 1;
+      else if (wasDone) found.qty = 1;
+      save();
+      render();
+      toast(incrementExisting && !wasDone
+        ? "„" + found.text + "“ auf " + found.qty + " erhöht."
+        : "„" + found.text + "“ auf die Liste gelegt.");
+      return;
+    }
+    items.push({ id: newId(), text: cleanName, done: false, qty: 1 });
+    save();
+    render();
+    toast("„" + cleanName + "“ hinzugefügt.");
   }
 
   function addTyped(raw) {
@@ -154,8 +186,8 @@
         if (parts.length === 1) toast("„" + p.text + "“ steht schon auf der Liste.");
         return;
       }
-      if (found) { found.done = false; added++; }
-      else { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
+      if (found) { found.done = false; found.qty = normQty(p.qty); added++; }
+      else { items.push({ id: newId(), text: p.text, done: p.done, qty: normQty(p.qty) }); added++; }
     });
     if (added) { save(); render(); }
   }
@@ -164,7 +196,7 @@
     var added = 0, updated = 0;
     parse(raw).forEach(function (p) {
       var found = findByText(p.text);
-      if (!found) { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
+      if (!found) { items.push({ id: newId(), text: p.text, done: p.done, qty: 1 }); added++; }
       else if (found.done !== p.done) { found.done = p.done; updated++; }
     });
     save();
@@ -174,10 +206,13 @@
   }
 
   function addFavorite(name) {
-    var found = findByText(name);
-    if (found && !found.done) { toast("„" + name + "“ steht schon auf der Liste."); return; }
-    if (found) found.done = false;
-    else items.push({ id: newId(), text: name, done: false });
+    addSingleItem(name, true);
+  }
+
+  function changeQty(id, delta) {
+    var item = items.find(function (x) { return x.id === id; });
+    if (!item) return;
+    item.qty = Math.max(1, normQty(item.qty) + delta);
     save();
     render();
   }
@@ -215,6 +250,7 @@
   function render() {
     list.textContent = "";
     sorted().forEach(function (item) {
+      var q = normQty(item.qty);
       var li = el("li", "item" + (item.id === pickedId && !item.done ? " picked" : ""));
       var label = el("label");
       var check = el("input");
@@ -224,12 +260,35 @@
       var text = el("span", "text");
       text.textContent = item.text;
       label.append(check, box(), text);
+
+      var qtyBox = el("div", "qty-box");
+      var minus = el("button", "qty-btn");
+      minus.type = "button";
+      minus.textContent = "−";
+      minus.dataset.id = item.id;
+      minus.dataset.delta = "-1";
+      minus.disabled = q <= 1;
+      minus.setAttribute("aria-label", item.text + " Menge verringern");
+
+      var num = el("span", "qty-num");
+      num.textContent = String(q);
+      num.setAttribute("aria-label", "Menge " + q);
+
+      var plus = el("button", "qty-btn");
+      plus.type = "button";
+      plus.textContent = "+";
+      plus.dataset.id = item.id;
+      plus.dataset.delta = "1";
+      plus.setAttribute("aria-label", item.text + " Menge erhöhen");
+
+      qtyBox.append(minus, num, plus);
+
       var del = el("button", "del");
       del.type = "button";
       del.textContent = "×";
       del.dataset.id = item.id;
       del.setAttribute("aria-label", item.text + " löschen");
-      li.append(label, del);
+      li.append(label, qtyBox, del);
       list.append(li);
     });
     for (var i = 0; i < settings.leereZeilen; i++) {
@@ -283,6 +342,84 @@
     favs.hidden = !settings.favoriten.length;
   }
 
+  /* ---------- Katalog (Kategorien -> Unterkategorien -> Artikel) ---------- */
+  var catalogData = Array.isArray(window.ARTIKEL_KATALOG) ? window.ARTIKEL_KATALOG : [];
+  var activeCatId = catalogData.length ? catalogData[0].id : null;
+  var activeSubName = "alle";
+
+  function getActiveCategory() {
+    return catalogData.find(function (c) { return c.id === activeCatId; }) || catalogData[0] || null;
+  }
+
+  function renderCatalog() {
+    var nav = $("catNav");
+    var body = $("catBody");
+    if (!nav || !body) return;
+    nav.textContent = "";
+    body.textContent = "";
+
+    if (!catalogData.length) {
+      body.textContent = "Kein Katalog geladen.";
+      return;
+    }
+
+    catalogData.forEach(function (cat) {
+      var chip = el("button", "cat-chip" + (cat.id === activeCatId ? " active" : ""));
+      chip.type = "button";
+      chip.textContent = cat.name;
+      chip.addEventListener("click", function () {
+        activeCatId = cat.id;
+        activeSubName = "alle";
+        renderCatalog();
+      });
+      nav.append(chip);
+    });
+
+    var currentCat = getActiveCategory();
+    if (!currentCat) return;
+
+    var subBar = el("div", "cat-nav");
+    var allBtn = el("button", "cat-chip" + (activeSubName === "alle" ? " active" : ""));
+    allBtn.type = "button";
+    allBtn.textContent = "Alle Unterkategorien";
+    allBtn.addEventListener("click", function () {
+      activeSubName = "alle";
+      renderCatalog();
+    });
+    subBar.append(allBtn);
+
+    (currentCat.unterkategorien || []).forEach(function (sub) {
+      var sb = el("button", "cat-chip" + (activeSubName === sub.name ? " active" : ""));
+      sb.type = "button";
+      sb.textContent = sub.name;
+      sb.addEventListener("click", function () {
+        activeSubName = sub.name;
+        renderCatalog();
+      });
+      subBar.append(sb);
+    });
+    body.append(subBar);
+
+    (currentCat.unterkategorien || []).forEach(function (sub) {
+      if (activeSubName !== "alle" && activeSubName !== sub.name) return;
+      var sec = el("section", "cat-sub");
+      var h3 = el("h3");
+      h3.textContent = sub.name;
+      var grid = el("div", "cat-grid");
+      (sub.artikel || []).forEach(function (artName) {
+        var btn = el("button", "cat-item-btn");
+        btn.type = "button";
+        btn.textContent = "+ " + artName;
+        btn.addEventListener("click", function () {
+          addSingleItem(artName, true);
+        });
+        grid.append(btn);
+      });
+      sec.append(h3, grid);
+      body.append(sec);
+    });
+  }
+
   /* ---------- Hinweise ---------- */
   var toastTimer;
   function toast(message) {
@@ -316,8 +453,13 @@
   }
 
   /* ---------- Teilen ---------- */
+  function formatEntry(x) {
+    var q = normQty(x.qty);
+    return (q > 1 ? q + "× " : "") + x.text;
+  }
+
   function listText() {
-    return settings.name + "\n" + sorted().map(function (x) { return (x.done ? "☑ " : "☐ ") + x.text; }).join("\n");
+    return settings.name + "\n" + sorted().map(function (x) { return (x.done ? "☑ " : "☐ ") + formatEntry(x); }).join("\n");
   }
 
   function copyOldWay(text) {
@@ -365,7 +507,9 @@
   function drawList() {
     var W = 1240, M = 90, GAP = 60, BOX = 36, LINE = 40, TOP = 215;
     var textFont = "400 32px Barlow, sans-serif";
-    var entries = sorted().slice();
+    var entries = sorted().map(function (x) {
+      return { text: formatEntry(x), done: !!x.done };
+    });
     for (var i = 0; i < settings.leereZeilen; i++) entries.push({ text: "", done: false });
     var two = items.length > 18;
     var colW = two ? (W - 2 * M - GAP) / 2 : W - 2 * M;
@@ -459,27 +603,18 @@
     input.value = "";
     input.focus();
   });
-  
-  var counterValue = 0;
-  function renderCounter() {
-    if ($("stepValue")) $("stepValue").textContent = String(counterValue);
-    if ($("stepMinus")) $("stepMinus").disabled = counterValue <= 0;
-  }
-  if ($("stepPlus")) {
-    $("stepPlus").addEventListener("click", function () {
-      counterValue++;
-      renderCounter();
+
+  if ($("openCatalog") && catDialog) {
+    $("openCatalog").addEventListener("click", function () {
+      renderCatalog();
+      catDialog.showModal();
     });
   }
-  if ($("stepMinus")) {
-    $("stepMinus").addEventListener("click", function () {
-      if (counterValue > 0) {
-        counterValue--;
-        renderCounter();
-      }
+  if ($("closeCatalog") && catDialog) {
+    $("closeCatalog").addEventListener("click", function () {
+      catDialog.close();
     });
   }
-  renderCounter();
 
   if ($("pickRandom")) {
     $("pickRandom").addEventListener("click", pickRandomOpen);
@@ -512,6 +647,12 @@
   });
 
   list.addEventListener("click", function (e) {
+    var qtyBtn = e.target.closest(".qty-btn");
+    if (qtyBtn) {
+      e.preventDefault();
+      changeQty(qtyBtn.dataset.id, Number(qtyBtn.dataset.delta));
+      return;
+    }
     var btn = e.target.closest(".del");
     if (!btn) return;
     items = items.filter(function (x) { return x.id !== btn.dataset.id; });
