@@ -1,10 +1,9 @@
 /* Macht die App ohne Netz nutzbar. Mit Netz wird immer die neueste Fassung geladen. */
-var CACHE = "einkauf-v7";
+var CACHE = "einkaufsliste-v8";
 var FILES = [
-  "./", "index.html", "style.css", "fonts.css", "app.js", "einstellungen.js", "manifest.webmanifest",
-  "icon-192.svg", "icon-512.svg", "icon-maskable-512.svg", "apple-touch-icon.svg"
+  "./", "index.html", "style.css", "fonts.css", "app.js", "einstellungen.js", "katalog.js",
+  "manifest.webmanifest", "favicon.svg", "icon-192.svg", "icon-512.svg", "icon-maskable-512.svg"
 ];
-
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
     return cache.addAll(FILES.map(function (f) { return new Request(f, { cache: "reload" }); }));
