@@ -1,5 +1,5 @@
 /* Macht die App ohne Netz nutzbar. Mit Netz wird immer die neueste Fassung geladen. */
-var CACHE = "einkaufsliste-v1";
+var CACHE = "einkaufsliste-v2";
 var FILES = [
   "./", "index.html", "style.css", "fonts.css", "app.js", "einstellungen.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
@@ -17,8 +17,9 @@ self.addEventListener("activate", function (event) {
     return Promise.all(keys
       .filter(function (k) { return k.indexOf("einkaufsliste-") === 0 && k !== CACHE; })
       .map(function (k) { return caches.delete(k); }));
+  }).then(function () {
+    return self.clients.claim();
   }));
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", function (event) {
@@ -28,14 +29,20 @@ self.addEventListener("fetch", function (event) {
   event.respondWith(caches.open(CACHE).then(function (cache) {
     return cache.match(request, { ignoreSearch: true }).then(function (cached) {
       var network = fetch(request.url, { cache: "no-cache" }).then(function (response) {
-        if (!response.ok) return cached || response;
+        if (!response || !response.ok) return cached || response;
         cache.put(request, response.clone());
         return response;
+      }).catch(function () {
+        return cached || Response.error();
       });
+
       if (!cached) return network;
+
       /* Bei schlechtem Empfang nach 2,5 Sekunden die gespeicherte Fassung nehmen */
-      var slow = new Promise(function (resolve) { setTimeout(function () { resolve(cached); }, 2500); });
-      return Promise.race([network.catch(function () { return cached; }), slow]);
+      var slow = new Promise(function (resolve) {
+        setTimeout(function () { resolve(cached); }, 2500);
+      });
+      return Promise.race([network, slow]);
     });
   }));
 });
