@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  var LIST_KEY = "einkauf.v4";
-  var SET_KEY = "einkauf.einstellungen.v4";
+  var LIST_KEY = "einkauf.v7";
+  var SET_KEY = "einkauf.einstellungen.v7";
   var STANDARD = {
     name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "dunkel", schrift: "normal",
     favoriten: [], abgehakteNachUnten: true, wachBleiben: false, lustigeSprueche: true, leereZeilen: 5
