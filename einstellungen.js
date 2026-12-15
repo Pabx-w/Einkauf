@@ -18,19 +18,22 @@ window.VORGABEN = {
   farbe: "#1c6a4e",
 
   // "auto" (wie das Gerät), "hell" oder "dunkel"
-  darstellung: "auto",
+  darstellung: "dunkel",
 
   // "normal", "gross" oder "sehr-gross"
   schrift: "normal",
 
   // Knöpfe zum schnellen Hinzufügen
-  favoriten: ["Brot", "Milch", "Eier", "Butter", "Kaffee"],
+  favoriten: ["Brot", "Milch", "Eier", "Butter", "Kaffee", "Snacks"],
 
   // true = abgehakte Artikel rutschen nach unten, false = sie bleiben stehen
   abgehakteNachUnten: true,
 
   // true = Bildschirm beim Einkaufen anlassen, false = normale Displaysperre
   wachBleiben: false,
+
+  // true = lustige Sprüche im Status anzeigen
+  lustigeSprueche: true,
 
   // Leere Zeilen auf dem Ausdruck zum Dazuschreiben
   leereZeilen: 5
