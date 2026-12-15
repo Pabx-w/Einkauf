@@ -1,5 +1,5 @@
 /* Macht die App ohne Netz nutzbar. Mit Netz wird immer die neueste Fassung geladen. */
-var CACHE = "einkauf-v4";
+var CACHE = "einkauf-v5";
 var FILES = [
   "./", "index.html", "style.css", "fonts.css", "app.js", "einstellungen.js", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"
