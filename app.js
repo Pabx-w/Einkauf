@@ -4,9 +4,10 @@
   var LIST_KEY = "einkaufsliste.v1";
   var SET_KEY = "einkaufsliste.einstellungen.v1";
   var STANDARD = {
-  name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
-  favoriten: [], abgehakteNachUnten: true, leereZeilen: 5
-};
+    name: "Einkaufsliste", benutzer: "", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
+    favoriten: [], abgehakteNachUnten: true, wachBleiben: false, leereZeilen: 5
+  };
+
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
 
@@ -44,6 +45,7 @@
       out.favoriten = s.favoriten.map(function (x) { return String(x).trim(); }).filter(Boolean);
     }
     if (typeof s.abgehakteNachUnten === "boolean") out.abgehakteNachUnten = s.abgehakteNachUnten;
+    if (typeof s.wachBleiben === "boolean") out.wachBleiben = s.wachBleiben;
     if (Number.isInteger(s.leereZeilen) && s.leereZeilen >= 0 && s.leereZeilen <= 30) out.leereZeilen = s.leereZeilen;
     return out;
   }
@@ -70,15 +72,17 @@
     if (settings.darstellung === "auto") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", settings.darstellung === "dunkel" ? "dark" : "light");
     root.setAttribute("data-size", settings.schrift);
-    document.querySelector('meta[name="theme-color"]').content = settings.farbe;
-   document.title = settings.name;
-$("title").textContent = settings.name;
-var greet = $("greeting");
-if (greet) {
-  greet.textContent = settings.benutzer ? "Hallo " + settings.benutzer + "!" : "";
-  greet.hidden = !settings.benutzer;
-}
-renderFavorites();
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = settings.farbe;
+    document.title = settings.name;
+    $("title").textContent = settings.name;
+    var greet = $("greeting");
+    if (greet) {
+      greet.textContent = settings.benutzer ? "Hallo " + settings.benutzer + "!" : "";
+      greet.hidden = !settings.benutzer;
+    }
+    syncWakeLock();
+    renderFavorites();
     render();
   }
 
@@ -99,7 +103,7 @@ renderFavorites();
 
   /* Liest auch geteilte Listen mit ☐ und ☑ wieder ein */
   function parse(raw) {
-    var lines = raw.replace(/️/g, "").split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var lines = raw.replace(/\uFE0F/g, "").split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     var boxed = /^(?:[-*•]\s*)?(☐|☑|✅|✓|✔|\[\s?\]|\[[xX]\])\s*/;
     var firstBox = lines.findIndex(function (l) { return boxed.test(l); });
     var out = [];
@@ -116,21 +120,21 @@ renderFavorites();
     return out;
   }
 
- function addTyped(raw) {
-  var parts = parse(raw);
-  if (!parts.length) return;
-  var added = 0;
-  parts.forEach(function (p) {
-    var found = findByText(p.text);
-    if (found && !found.done) {
-      if (parts.length === 1) toast("„" + p.text + "“ steht schon auf der Liste.");
-      return;
-    }
-    if (found) { found.done = false; added++; }
-    else { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
-  });
-  if (added) { save(); render(); }
-}
+  function addTyped(raw) {
+    var parts = parse(raw);
+    if (!parts.length) return;
+    var added = 0;
+    parts.forEach(function (p) {
+      var found = findByText(p.text);
+      if (found && !found.done) {
+        if (parts.length === 1) toast("„" + p.text + "“ steht schon auf der Liste.");
+        return;
+      }
+      if (found) { found.done = false; added++; }
+      else { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
+    });
+    if (added) { save(); render(); }
+  }
 
   /* Eingefügte Listen ergänzen die vorhandene, ohne Doppelte anzulegen */
   function importText(raw) {
@@ -243,6 +247,23 @@ renderFavorites();
     return new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
   }
   function today() { $("date").textContent = dateText(); }
+
+  /* ---------- Bildschirm anlassen ---------- */
+  var wakeLock = null;
+  function syncWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    if (settings.wachBleiben && !document.hidden) {
+      if (!wakeLock) {
+        navigator.wakeLock.request("screen").then(function (wl) {
+          wakeLock = wl;
+          wl.addEventListener("release", function () { wakeLock = null; });
+        }).catch(function () {});
+      }
+    } else if (wakeLock) {
+      wakeLock.release().catch(function () {});
+      wakeLock = null;
+    }
+  }
 
   /* ---------- Teilen ---------- */
   function listText() {
@@ -459,15 +480,16 @@ renderFavorites();
   function check(name, value) {
     document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = r.value === value; });
   }
- function fillSettings() {
-  if ($("setUser")) $("setUser").value = settings.benutzer;
-  $("setName").value = settings.name;
+  function fillSettings() {
+    if ($("setUser")) $("setUser").value = settings.benutzer;
+    $("setName").value = settings.name;
     check("farbe", settings.farbe);
     $("setColor").value = settings.farbe;
     check("darstellung", settings.darstellung);
     check("schrift", settings.schrift);
     $("setFavs").value = settings.favoriten.join("\n");
     $("setBottom").checked = settings.abgehakteNachUnten;
+    if ($("setWake")) $("setWake").checked = settings.wachBleiben;
     var blank = $("setBlank");
     var value = String(settings.leereZeilen);
     if (!Array.from(blank.options).some(function (o) { return o.value === value; })) {
@@ -483,11 +505,11 @@ renderFavorites();
     apply();
   }
 
-$("openSettings").addEventListener("click", function () { fillSettings(); dialog.showModal(); });
-if ($("setUser")) {
-  $("setUser").addEventListener("input", function (e) { change("benutzer", e.target.value); });
-}
-$("setName").addEventListener("input", function (e) { change("name", e.target.value); });
+  $("openSettings").addEventListener("click", function () { fillSettings(); dialog.showModal(); });
+  if ($("setUser")) {
+    $("setUser").addEventListener("input", function (e) { change("benutzer", e.target.value); });
+  }
+  $("setName").addEventListener("input", function (e) { change("name", e.target.value); });
   $("setColor").addEventListener("input", function (e) { change("farbe", e.target.value); check("farbe", e.target.value); });
   ["farbe", "darstellung", "schrift"].forEach(function (name) {
     document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) {
@@ -499,6 +521,9 @@ $("setName").addEventListener("input", function (e) { change("name", e.target.va
   });
   $("setFavs").addEventListener("input", function (e) { change("favoriten", e.target.value.split("\n")); });
   $("setBottom").addEventListener("change", function (e) { change("abgehakteNachUnten", e.target.checked); });
+  if ($("setWake")) {
+    $("setWake").addEventListener("change", function (e) { change("wachBleiben", e.target.checked); });
+  }
   $("setBlank").addEventListener("change", function (e) { change("leereZeilen", Number(e.target.value)); });
   $("resetSettings").addEventListener("click", function () {
     own = {};
@@ -535,7 +560,10 @@ $("setName").addEventListener("input", function (e) { change("name", e.target.va
     if (e.key === LIST_KEY) { items = loadItems(); render(); }
     if (e.key === SET_KEY) { own = clean(read(SET_KEY, {})); apply(); }
   });
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) today(); });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) today();
+    syncWakeLock();
+  });
 
   today();
   apply();
