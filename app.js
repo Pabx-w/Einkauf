@@ -1,0 +1,534 @@
+(function () {
+  "use strict";
+
+  var LIST_KEY = "einkaufsliste.v1";
+  var SET_KEY = "einkaufsliste.einstellungen.v1";
+  var STANDARD = {
+    name: "Einkaufsliste", farbe: "#1c6a4e", darstellung: "auto", schrift: "normal",
+    favoriten: [], abgehakteNachUnten: true, leereZeilen: 5
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
+
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  /* ---------- Speichern ---------- */
+  function read(key, fallback) {
+    try {
+      var value = JSON.parse(localStorage.getItem(key));
+      return value === null ? fallback : value;
+    } catch (e) { return fallback; }
+  }
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch (e) { toast("Dieser Browser speichert nicht. Beim Schließen geht die Liste verloren."); }
+  }
+  function loadItems() {
+    var data = read(LIST_KEY, []);
+    return Array.isArray(data) ? data.filter(function (x) { return x && typeof x.text === "string"; }) : [];
+  }
+  function save() { write(LIST_KEY, items); }
+
+  /* ---------- Einstellungen ---------- */
+  function clean(s) {
+    var out = {};
+    if (!s || typeof s !== "object") return out;
+    if (typeof s.name === "string" && s.name.trim()) out.name = s.name.trim();
+    if (/^#[0-9a-f]{6}$/i.test(s.farbe)) out.farbe = s.farbe.toLowerCase();
+    if (["auto", "hell", "dunkel"].indexOf(s.darstellung) > -1) out.darstellung = s.darstellung;
+    if (["normal", "gross", "sehr-gross"].indexOf(s.schrift) > -1) out.schrift = s.schrift;
+    if (Array.isArray(s.favoriten)) {
+      out.favoriten = s.favoriten.map(function (x) { return String(x).trim(); }).filter(Boolean);
+    }
+    if (typeof s.abgehakteNachUnten === "boolean") out.abgehakteNachUnten = s.abgehakteNachUnten;
+    if (Number.isInteger(s.leereZeilen) && s.leereZeilen >= 0 && s.leereZeilen <= 30) out.leereZeilen = s.leereZeilen;
+    return out;
+  }
+
+  var defaults = Object.assign({}, STANDARD, clean(window.VORGABEN));
+  var own = clean(read(SET_KEY, {}));
+  var settings = Object.assign({}, defaults, own);
+  var items = loadItems();
+
+  function inkFor(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.3 ? "#101418" : "#ffffff";
+  }
+
+  function apply() {
+    settings = Object.assign({}, defaults, own);
+    var root = document.documentElement;
+    root.style.setProperty("--user", settings.farbe);
+    root.style.setProperty("--user-ink", inkFor(settings.farbe));
+    if (settings.darstellung === "auto") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", settings.darstellung === "dunkel" ? "dark" : "light");
+    root.setAttribute("data-size", settings.schrift);
+    document.querySelector('meta[name="theme-color"]').content = settings.farbe;
+    document.title = settings.name;
+    $("title").textContent = settings.name;
+    renderFavorites();
+    render();
+  }
+
+  /* ---------- Liste ---------- */
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function findByText(text) {
+    var wanted = text.toLowerCase();
+    return items.find(function (x) { return x.text.toLowerCase() === wanted; });
+  }
+
+  /* Trennt bei Semikolon und "Komma + Leerzeichen", damit "1,5 l Milch" ganz bleibt */
+  function splitLine(line) {
+    return line.split(/;|,\s+/)
+      .map(function (s) { return s.replace(/^\s*[-*•]\s+/, "").replace(/,$/, "").trim(); })
+      .filter(Boolean);
+  }
+
+  /* Liest auch geteilte Listen mit ☐ und ☑ wieder ein */
+  function parse(raw) {
+    var lines = raw.replace(/️/g, "").split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var boxed = /^(?:[-*•]\s*)?(☐|☑|✅|✓|✔|\[\s?\]|\[[xX]\])\s*/;
+    var firstBox = lines.findIndex(function (l) { return boxed.test(l); });
+    var out = [];
+    lines.forEach(function (line, i) {
+      var m = line.match(boxed);
+      if (m) {
+        var text = line.slice(m[0].length).trim();
+        if (text) out.push({ text: text, done: !/^(☐|\[\s?\])$/.test(m[1]) });
+        return;
+      }
+      if (i < firstBox) return; /* Überschrift der geteilten Liste */
+      splitLine(line).forEach(function (t) { out.push({ text: t, done: false }); });
+    });
+    return out;
+  }
+
+  function addTyped(raw) {
+    var parts = parse(raw);
+    if (!parts.length) return;
+    parts.forEach(function (p) { items.push({ id: newId(), text: p.text, done: p.done }); });
+    save();
+    render();
+  }
+
+  /* Eingefügte Listen ergänzen die vorhandene, ohne Doppelte anzulegen */
+  function importText(raw) {
+    var added = 0, updated = 0;
+    parse(raw).forEach(function (p) {
+      var found = findByText(p.text);
+      if (!found) { items.push({ id: newId(), text: p.text, done: p.done }); added++; }
+      else if (found.done !== p.done) { found.done = p.done; updated++; }
+    });
+    save();
+    render();
+    if (added || updated) toast(added + " Artikel eingefügt" + (updated ? ", " + updated + " Haken übernommen" : ""));
+    else toast("Alles steht schon auf der Liste.");
+  }
+
+  function addFavorite(name) {
+    var found = findByText(name);
+    if (found && !found.done) { toast("„" + name + "“ steht schon auf der Liste."); return; }
+    if (found) found.done = false;
+    else items.push({ id: newId(), text: name, done: false });
+    save();
+    render();
+  }
+
+  function sorted() {
+    if (!settings.abgehakteNachUnten) return items;
+    return items.slice().sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
+  }
+
+  function el(tag, cls) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    return node;
+  }
+
+  function box() {
+    var span = el("span", "box");
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = '<svg viewBox="0 0 34 34"><path pathLength="1" d="M7 19 C10 21 12 24 14 28 C18 18 24 10 32 4"/></svg>';
+    return span;
+  }
+
+  function render() {
+    list.textContent = "";
+    sorted().forEach(function (item) {
+      var li = el("li", "item");
+      var label = el("label");
+      var check = el("input");
+      check.type = "checkbox";
+      check.checked = !!item.done;
+      check.dataset.id = item.id;
+      var text = el("span", "text");
+      text.textContent = item.text;
+      label.append(check, box(), text);
+      var del = el("button", "del");
+      del.type = "button";
+      del.textContent = "×";
+      del.dataset.id = item.id;
+      del.setAttribute("aria-label", item.text + " löschen");
+      li.append(label, del);
+      list.append(li);
+    });
+    for (var i = 0; i < settings.leereZeilen; i++) {
+      var blank = el("li", "item blank");
+      blank.setAttribute("aria-hidden", "true");
+      var label = el("label");
+      label.append(box());
+      blank.append(label);
+      list.append(blank);
+    }
+    list.classList.toggle("two", items.length > 18);
+    updateStatus();
+  }
+
+  function updateStatus() {
+    var done = items.filter(function (x) { return x.done; }).length;
+    $("empty").hidden = items.length > 0;
+    $("count").textContent = !items.length ? ""
+      : done === items.length ? "Alles abgehakt"
+      : done + " von " + items.length + " abgehakt";
+    $("removeDone").disabled = done === 0;
+    $("shareBtn").disabled = items.length === 0;
+    clearBtn.disabled = items.length === 0;
+  }
+
+  function renderFavorites() {
+    var favs = $("favs");
+    favs.textContent = "";
+    settings.favoriten.forEach(function (name) {
+      var b = el("button");
+      b.type = "button";
+      b.textContent = "+ " + name;
+      b.addEventListener("click", function () { addFavorite(name); });
+      favs.append(b);
+    });
+    favs.hidden = !settings.favoriten.length;
+  }
+
+  /* ---------- Hinweise ---------- */
+  var toastTimer;
+  function toast(message) {
+    var t = $("toast");
+    t.textContent = message;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 5000);
+  }
+
+  function dateText() {
+    return new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  }
+  function today() { $("date").textContent = dateText(); }
+
+  /* ---------- Teilen ---------- */
+  function listText() {
+    return settings.name + "\n" + sorted().map(function (x) { return (x.done ? "☑ " : "☐ ") + x.text; }).join("\n");
+  }
+
+  function copyOldWay(text) {
+    var area = el("textarea", "sr");
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    var ok = document.execCommand("copy");
+    area.remove();
+    return ok ? Promise.resolve() : Promise.reject(new Error("copy"));
+  }
+
+  function share() {
+    var text = listText();
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      navigator.share({ text: text }).catch(function () {});
+      return;
+    }
+    var copied = navigator.clipboard && navigator.clipboard.writeText
+      ? navigator.clipboard.writeText(text).catch(function () { return copyOldWay(text); })
+      : copyOldWay(text);
+    copied.then(
+      function () { toast("Liste kopiert. Schick sie dir per Mail oder Messenger und füge sie am anderen Gerät ein."); },
+      function () { toast("Kopieren ging in diesem Browser nicht."); }
+    );
+  }
+
+  /* ---------- Drucken ---------- */
+  function wrap(ctx, text, width) {
+    var lines = [], line = "";
+    text.split(/\s+/).forEach(function (word) {
+      var next = line ? line + " " + word : word;
+      if (ctx.measureText(next).width <= width) { line = next; return; }
+      if (line) lines.push(line);
+      line = "";
+      Array.from(word).forEach(function (ch) {
+        if (ctx.measureText(line + ch).width > width) { lines.push(line); line = ""; }
+        line += ch;
+      });
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  /* Die Liste als A4-Bild, für die installierte App auf iPhone und iPad */
+  function drawList() {
+    var W = 1240, M = 90, GAP = 60, BOX = 36, LINE = 40, TOP = 215;
+    var textFont = "400 32px Barlow, sans-serif";
+    var entries = sorted().slice();
+    for (var i = 0; i < settings.leereZeilen; i++) entries.push({ text: "", done: false });
+    var two = items.length > 18;
+    var colW = two ? (W - 2 * M - GAP) / 2 : W - 2 * M;
+
+    var canvas = document.createElement("canvas");
+    var ctx = canvas.getContext("2d");
+    ctx.font = textFont;
+    var rows = entries.map(function (e) {
+      var lines = wrap(ctx, e.text, colW - BOX - 24);
+      return { item: e, lines: lines, h: Math.max(66, lines.length * LINE + 26) };
+    });
+    var total = rows.reduce(function (sum, r) { return sum + r.h; }, 0);
+    var columns = [rows];
+    if (two) {
+      var n = 0, used = 0;
+      while (n < rows.length && used + rows[n].h / 2 < total / 2) used += rows[n++].h;
+      columns = [rows.slice(0, n), rows.slice(n)];
+    }
+    var tallest = Math.max.apply(null, columns.map(function (c) {
+      return c.reduce(function (sum, r) { return sum + r.h; }, 0);
+    }));
+    canvas.width = W;
+    canvas.height = Math.max(1754, TOP + tallest + M);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#000";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "400 30px Barlow, sans-serif";
+    var date = dateText();
+    var dateWidth = ctx.measureText(date).width;
+    ctx.textAlign = "right";
+    ctx.fillText(date, W - M, 150);
+    ctx.textAlign = "left";
+    var size = 68;
+    do { ctx.font = "700 " + size + "px 'Barlow Kopf', sans-serif"; size -= 2; }
+    while (size > 30 && ctx.measureText(settings.name).width > W - 2 * M - dateWidth - 30);
+    ctx.fillText(settings.name, M, 150);
+    ctx.fillRect(M, 176, W - 2 * M, 4);
+
+    columns.forEach(function (column, c) {
+      var x = M + c * (colW + GAP), y = TOP;
+      column.forEach(function (r) {
+        var by = y + (r.h - BOX) / 2;
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, by, BOX, BOX);
+        ctx.font = textFont;
+        ctx.textBaseline = "middle";
+        var ty = y + r.h / 2 - ((r.lines.length - 1) * LINE) / 2;
+        r.lines.forEach(function (line) {
+          ctx.fillStyle = r.item.done ? "#555" : "#000";
+          ctx.fillText(line, x + BOX + 24, ty);
+          if (r.item.done) ctx.fillRect(x + BOX + 24, ty, ctx.measureText(line).width, 2);
+          ty += LINE;
+        });
+        if (r.item.done) {
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x + 6, by + 18);
+          ctx.lineTo(x + 15, by + 29);
+          ctx.lineTo(x + 40, by - 6);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#999";
+        ctx.fillRect(x, y + r.h - 1, colW, 1);
+        y += r.h;
+      });
+    });
+    return canvas;
+  }
+
+  function printByShare() {
+    var data = atob(drawList().toDataURL("image/png").split(",")[1]);
+    var bytes = new Uint8Array(data.length);
+    for (var i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+    var file = new File([bytes], "Einkaufsliste.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      toast("Wähle im Menü „Drucken“.");
+      navigator.share({ files: [file] }).catch(function () {});
+    } else {
+      toast("Drucken geht hier nicht. Teile die Liste und drucke sie am Computer.");
+    }
+  }
+
+  /* ---------- Bedienung ---------- */
+  $("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    addTyped(input.value);
+    input.value = "";
+    input.focus();
+  });
+
+  input.addEventListener("paste", function (e) {
+    var text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (text.indexOf("\n") === -1) return;
+    e.preventDefault();
+    importText(text);
+  });
+
+  var moveTimer;
+  list.addEventListener("change", function (e) {
+    var item = items.find(function (x) { return x.id === e.target.dataset.id; });
+    if (!item) return;
+    item.done = e.target.checked;
+    save();
+    updateStatus();
+    clearTimeout(moveTimer);
+    if (settings.abgehakteNachUnten) moveTimer = setTimeout(render, 500);
+  });
+
+  list.addEventListener("click", function (e) {
+    var btn = e.target.closest(".del");
+    if (!btn) return;
+    items = items.filter(function (x) { return x.id !== btn.dataset.id; });
+    save();
+    render();
+  });
+
+  $("removeDone").addEventListener("click", function () {
+    items = items.filter(function (x) { return !x.done; });
+    save();
+    render();
+  });
+
+  var armed;
+  function disarm() {
+    clearTimeout(armed);
+    armed = null;
+    clearBtn.textContent = "Liste leeren";
+  }
+  clearBtn.addEventListener("click", function () {
+    if (!armed) {
+      clearBtn.textContent = "Wirklich löschen?";
+      armed = setTimeout(disarm, 4000);
+      return;
+    }
+    disarm();
+    items = [];
+    save();
+    render();
+  });
+
+  $("printBtn").addEventListener("click", function () {
+    today();
+    if (isIOS && standalone) printByShare();
+    else window.print();
+  });
+  $("shareBtn").addEventListener("click", share);
+  $("pasteBtn").addEventListener("click", function () {
+    var help = function () { toast("Tippe lange in das Eingabefeld und wähle „Einfügen“."); input.focus(); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) { help(); return; }
+    navigator.clipboard.readText().then(function (text) {
+      if (text.trim()) importText(text);
+      else toast("Die Zwischenablage ist leer.");
+    }, help);
+  });
+
+  /* ---------- Einstellungsfenster ---------- */
+  function check(name, value) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = r.value === value; });
+  }
+  function fillSettings() {
+    $("setName").value = settings.name;
+    check("farbe", settings.farbe);
+    $("setColor").value = settings.farbe;
+    check("darstellung", settings.darstellung);
+    check("schrift", settings.schrift);
+    $("setFavs").value = settings.favoriten.join("\n");
+    $("setBottom").checked = settings.abgehakteNachUnten;
+    var blank = $("setBlank");
+    var value = String(settings.leereZeilen);
+    if (!Array.from(blank.options).some(function (o) { return o.value === value; })) {
+      blank.add(new Option(value, value));
+    }
+    blank.value = value;
+  }
+  function change(key, value) {
+    var checked = clean(Object.fromEntries([[key, value]]));
+    if (key in checked) own[key] = checked[key];
+    else delete own[key];
+    write(SET_KEY, own);
+    apply();
+  }
+
+  $("openSettings").addEventListener("click", function () { fillSettings(); dialog.showModal(); });
+  $("setName").addEventListener("input", function (e) { change("name", e.target.value); });
+  $("setColor").addEventListener("input", function (e) { change("farbe", e.target.value); check("farbe", e.target.value); });
+  ["farbe", "darstellung", "schrift"].forEach(function (name) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        change(name, r.value);
+        if (name === "farbe") $("setColor").value = r.value;
+      });
+    });
+  });
+  $("setFavs").addEventListener("input", function (e) { change("favoriten", e.target.value.split("\n")); });
+  $("setBottom").addEventListener("change", function (e) { change("abgehakteNachUnten", e.target.checked); });
+  $("setBlank").addEventListener("change", function (e) { change("leereZeilen", Number(e.target.value)); });
+  $("resetSettings").addEventListener("click", function () {
+    own = {};
+    write(SET_KEY, own);
+    apply();
+    fillSettings();
+  });
+
+  /* ---------- Installieren ---------- */
+  var installPrompt = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    installPrompt = e;
+    $("installBox").hidden = false;
+    $("installBtn").hidden = false;
+    $("installHint").hidden = true;
+  });
+  $("installBtn").addEventListener("click", function () {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    installPrompt = null;
+    $("installBox").hidden = true;
+  });
+  window.addEventListener("appinstalled", function () { $("installBox").hidden = true; });
+  if (isIOS && !standalone) {
+    $("installBox").hidden = false;
+    $("installBtn").hidden = true;
+    $("installHint").textContent = "Als App: in Safari auf „Teilen“ tippen, dann „Zu Home-Bildschirm hinzufügen“.";
+  }
+
+  /* ---------- Start ---------- */
+  window.addEventListener("beforeprint", today);
+  window.addEventListener("storage", function (e) {
+    if (e.key === LIST_KEY) { items = loadItems(); render(); }
+    if (e.key === SET_KEY) { own = clean(read(SET_KEY, {})); apply(); }
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) today(); });
+
+  today();
+  apply();
+  if (document.fonts) {
+    document.fonts.load("400 32px Barlow");
+    document.fonts.load("700 64px 'Barlow Kopf'");
+  }
+  if (!window.VORGABEN) toast("In einstellungen.js steckt ein Tippfehler. Die App nutzt die Standardwerte.");
+  if (standalone && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
