@@ -17,7 +17,19 @@
     "Wagen rollt – noch nichts vergessen?",
     "Schritt für Schritt Richtung Feierabend-Snack.",
     "Kurzer Gang-Check: alles im Blick?"
+  ]var SPRUECHE_LETZTER = [
+    "Letzter Artikel im Wagen – die Kasse wartet schon!",
+    "Boom, alles abgehakt! Zeit für den Rückweg zum Kühlschrank.",
+    "Liste durchgespielt – heute wird kein Gang mehr ausgelassen!",
+    "Fertig! Hoffentlich hast du nichts für den Feierabend vergessen."
   ];
+  var spruchIndex = 0;
+
+  function naechsterSpruch() {
+    var spruch = SPRUECHE_LETZTER[spruchIndex % SPRUECHE_LETZTER.length];
+    spruchIndex++;
+    return spruch;
+  };
 
   var $ = function (id) { return document.getElementById(id); };
   var list = $("list"), input = $("newItem"), clearBtn = $("clearAll"), dialog = $("settings");
@@ -454,14 +466,21 @@
     importText(text);
   });
 
-  var moveTimer;
+var moveTimer;
   list.addEventListener("change", function (e) {
     var item = items.find(function (x) { return x.id === e.target.dataset.id; });
     if (!item) return;
+    var wasDone = !!item.done;
     item.done = e.target.checked;
     if (item.done && item.id === pickedId) pickedId = null;
     save();
     updateStatus();
+
+    var openLeft = items.filter(function (x) { return !x.done; }).length;
+    if (!wasDone && item.done && items.length > 0 && openLeft === 0 && settings.lustigeSprueche) {
+      toast(naechsterSpruch());
+    }
+
     clearTimeout(moveTimer);
     if (settings.abgehakteNachUnten) moveTimer = setTimeout(render, 500);
   });
