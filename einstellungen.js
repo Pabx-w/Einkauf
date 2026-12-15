@@ -9,7 +9,7 @@
 */
 window.VORGABEN = {
   // Überschrift in der App und auf dem Ausdruck
-  name: "Wocheinkauf",
+  name: "Einkaufsliste",
 
   // Dein Vorname für die Begrüßung ("Hallo ...")
   benutzer: "",
